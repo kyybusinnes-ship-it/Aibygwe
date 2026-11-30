@@ -1,0 +1,37 @@
+name: Build Android APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Siapkan Sumber Proyek
+        run: |
+          if ls *.zip 1> /dev/null 2>&1; then
+            mkdir -p project_src
+            unzip -o "*.zip" -d project_src
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Compile Debug APK
+        run: |
+          BUILD_FILE=$(find . -maxdepth 3 -name "settings.gradle*" | head -n 1)
+          PROJ_DIR=$(dirname "$BUILD_FILE")
+          cd "$PROJ_DIR"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          if [ -f "./gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hasil-apk
+          path: "**/build/outputs/apk/debug/*.apk"
